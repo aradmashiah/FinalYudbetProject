@@ -146,7 +146,7 @@ class Client:
         if not self.cipher: return
         try:
             frame_id = str(int(time.time() * 1000))[-6:]
-            chunk_size = 3000  # <--- THIS MUST BE 3000, NOT 40000
+            chunk_size = 3000
             total_chunks = (len(base64_str) // chunk_size) + 1
 
             for i in range(total_chunks):
@@ -245,6 +245,7 @@ class Client:
                 sender, m = parts[1], parts[2]
                 if m == "menu":
                     if sender in self.room_users: self.room_users[sender] = None
+                    self.root.after(0, self.reset_to_menu)
                 else:
                     if sender in self.room_users: self.room_users[sender] = m
                 if hasattr(self.current_ui, 'update_roster'): self.current_ui.update_roster()
