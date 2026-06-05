@@ -92,6 +92,11 @@ class ScreenShareUI:
         if not self.is_running or sender_id != self.presenter:
             return
 
+        # THE FIX: If Tkinter is still busy drawing the last frame, drop this new one!
+        # This prevents the UI from freezing due to a flooded event queue.
+        if getattr(self, 'is_drawing', False):
+            return
+
         try:
             img_data = base64.b64decode(base64_str)
             image = Image.open(io.BytesIO(img_data))
@@ -100,20 +105,26 @@ class ScreenShareUI:
             window_height = self.video_container.winfo_height()
 
             if window_width > 10 and window_height > 10:
-                image = image.resize((window_width, window_height), Image.Resampling.LANCZOS)
+                # THE FIX: Swap LANCZOS for BILINEAR.
+                # It is exponentially faster and required for real-time video.
+                image = image.resize((window_width, window_height), Image.Resampling.BILINEAR)
 
             photo = ImageTk.PhotoImage(image)
 
-            # THE FIX: Schedule the UI update on Tkinter's main thread
+            # Lock the drawing state and schedule the UI update
+            self.is_drawing = True
             self.root.after(0, self._apply_image, photo)
 
         except Exception as e:
             print(f"Receive Error: {e}")
 
     def _apply_image(self, photo):
-        """Helper method that only runs on the main thread"""
+        """Helper method that only runs on the Tkinter main thread"""
         self.screen_lbl.config(image=photo)
         self.screen_lbl.image = photo
+
+        # Unlock the drawing state so the next frame can be processed
+        self.is_drawing = False
 
     def capture_local_screen(self):
         """Runs in the background ONLY when you are the presenter."""
