@@ -89,7 +89,6 @@ class ScreenShareUI:
             self.is_capturing = False
 
     def update_remote_video(self, sender_id, base64_str):
-        """Only draw frames if they are coming from the official Presenter."""
         if not self.is_running or sender_id != self.presenter:
             return
 
@@ -97,22 +96,24 @@ class ScreenShareUI:
             img_data = base64.b64decode(base64_str)
             image = Image.open(io.BytesIO(img_data))
 
-            # --- THE FULL SCREEN FIX ---
-            # Get the actual live width and height of the user's Tkinter window
             window_width = self.video_container.winfo_width()
             window_height = self.video_container.winfo_height()
 
-            # If the window has loaded properly, stretch the image to fit!
             if window_width > 10 and window_height > 10:
-                # Use High-Quality LANCZOS resampling to keep text looking sharp when stretched
                 image = image.resize((window_width, window_height), Image.Resampling.LANCZOS)
-            # ---------------------------
 
             photo = ImageTk.PhotoImage(image)
-            self.screen_lbl.config(image=photo)
-            self.screen_lbl.image = photo
-        except Exception:
-            pass
+
+            # THE FIX: Schedule the UI update on Tkinter's main thread
+            self.root.after(0, self._apply_image, photo)
+
+        except Exception as e:
+            print(f"Receive Error: {e}")
+
+    def _apply_image(self, photo):
+        """Helper method that only runs on the main thread"""
+        self.screen_lbl.config(image=photo)
+        self.screen_lbl.image = photo
 
     def capture_local_screen(self):
         """Runs in the background ONLY when you are the presenter."""
