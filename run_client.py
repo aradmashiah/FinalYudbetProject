@@ -1,7 +1,7 @@
 import tkinter as tk
 from client import Client
 
-SERVER_IP = "127.0.0.1"  # Change this to the Server's IP address if running on different machines
+SERVER_IP = "10.0.0.10"  # Change this to the Server's IP address if running on different machines
 
 root = tk.Tk()
 root.title("Client-Server Shared Space")
