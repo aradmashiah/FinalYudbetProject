@@ -136,17 +136,29 @@ class ScreenShareUI:
                     sct_img = sct.grab(monitor)
                     frame = np.array(sct_img)
 
-                    frame = cv2.resize(frame, (1920, 1080))
+                    # 1. DOWNSCALE RESOLUTION: 1080p is too big for raw UDP.
+                    # 640x360 or 854x480 is the sweet spot for P2P performance.
+                    # INTER_AREA is the most efficient algorithm for shrinking images.
+                    frame = cv2.resize(frame, (640, 360), interpolation=cv2.INTER_AREA)
                     frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
 
-                    # THE FIX: Increase JPEG quality from a blurry 25 up to a crisp 60
-                    _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 60])
+                    # 2. DROP QUALITY: 60 is too high for UDP.
+                    # 30 keeps it legible but drastically reduces file size.
+                    _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 30])
                     b64_str = base64.b64encode(buffer).decode('utf-8')
-                    self.client.send_video_udp(b64_str)
 
-                    # Give the network a tiny breathing room between HD frames
+                    # 3. SAFETY CHECK: Ensure the packet is under the absolute UDP limit (~65KB).
+                    # If it's too big, drop the frame here instead of crashing the socket.
+                    if len(b64_str) < 65000:
+                        self.client.send_video_udp(b64_str)
+                    else:
+                        print(f"Frame dropped: Payload too large ({len(b64_str)} bytes)")
+
+                    # Give the network a tiny breathing room between frames (~12 FPS)
                     time.sleep(0.08)
+
                 except Exception as e:
+                    print(f"Capture Error: {e}")
                     time.sleep(1)
 
     def close(self):
