@@ -1,0 +1,5 @@
+cryptography==48.0.0
+mss==10.2.0
+numpy==2.4.6
+opencv_python==4.13.0.92
+Pillow==12.2.0
